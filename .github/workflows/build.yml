@@ -47,7 +47,9 @@ jobs:
         run: cd "$APP_DIR" && dart run flutter_launcher_icons
 
       - name: Build APK
-        run: cd "$APP_DIR" && flutter build apk --release
+        env:
+          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+        run: cd "$APP_DIR" && flutter build apk --release --dart-define=ONESIGNAL_APP_ID="$ONESIGNAL_APP_ID"
 
       - name: Find and upload APK
         uses: actions/upload-artifact@v4
