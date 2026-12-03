@@ -1,0 +1,101 @@
+name: Build Haske Connect Android App
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository files
+        uses: actions/checkout@v4
+
+      - name: Check and extract app source
+        run: |
+          set -e
+
+          if [ ! -f haske_app.zip ]; then
+            echo "ERROR: haske_app.zip is missing from repository root"
+            exit 1
+          fi
+
+          mkdir -p src
+          unzip -q haske_app.zip -d src
+
+          PUB=$(find src -maxdepth 4 -name pubspec.yaml -print -quit)
+
+          if [ -z "$PUB" ]; then
+            echo "ERROR: pubspec.yaml was not found"
+            exit 1
+          fi
+
+          APP_DIR=$(dirname "$PUB")
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+          echo "App source found at: $APP_DIR"
+
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.32.x"
+          cache: true
+
+      - name: Generate Android project
+        run: |
+          set -e
+
+          flutter create \
+            --org ng.name.arewaride \
+            --project-name haske_connect \
+            --platforms=android,ios \
+            /tmp/scaffold
+
+          cp -r /tmp/scaffold/android "$APP_DIR/android"
+          cp -r /tmp/scaffold/ios "$APP_DIR/ios"
+
+          cp /tmp/scaffold/.metadata "$APP_DIR/.metadata"
+
+          cd "$APP_DIR"
+          python3 tool/patch_android.py
+
+      - name: Install app dependencies
+        run: |
+          cd "$APP_DIR"
+          flutter pub get
+
+      - name: Generate app icons
+        run: |
+          cd "$APP_DIR"
+          dart run flutter_launcher_icons
+
+      - name: Check Dart code
+        run: |
+          cd "$APP_DIR"
+          flutter analyze
+
+      - name: Build APK
+        run: |
+          cd "$APP_DIR"
+          flutter build apk --release
+
+      - name: Verify APK
+        run: |
+          test -f "$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaskeConnect-apk
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter
