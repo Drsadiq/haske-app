@@ -39,6 +39,8 @@ jobs:
           cp /tmp/scaffold/.metadata "$APP_DIR/.metadata"
           cd "$APP_DIR"
           python3 tool/patch_android.py
+          sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts
+          grep -n "ndkVersion\|signingConfig" android/app/build.gradle.kts || true
 
       - name: Configure permanent release signing
         env:
@@ -58,7 +60,7 @@ jobs:
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
-          storeFile=app/upload-keystore.jks
+          storeFile=upload-keystore.jks
           EOF
 
       - name: Install dependencies
